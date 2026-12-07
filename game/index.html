@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Last Light of Marrow Bay — a point-and-click tale</title>
+<style>
+  :root {
+    --panel: rgba(16, 12, 22, 0.85);
+    --panel-line: rgba(201, 162, 74, 0.45);
+    --ink: #f0e6d2;
+    --dim: #b8a888;
+    --accent: #ffd678;
+    --amber: #e8a35c;
+    --good: #8fd6a0;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #0d0a12; }
+  body { font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: var(--ink); }
+  #stage { position: relative; width: 1280px; height: 800px; margin: 0 auto; }
+  #game { position: absolute; inset: 0; display: block; }
+  .hud { position: absolute; z-index: 10; pointer-events: none; }
+  .panel { background: var(--panel); border: 1px solid var(--panel-line); border-radius: 8px; padding: 8px 12px; }
+
+  /* ---- top bar ---- */
+  #topbar { top: 0; left: 0; right: 0; height: 46px; display: flex; align-items: center;
+            gap: 16px; padding: 0 14px;
+            background: linear-gradient(180deg, rgba(10,8,16,0.95), rgba(10,8,16,0.72));
+            border-bottom: 1px solid var(--panel-line); }
+  #topbar .brand { font-size: 16px; font-weight: 700; letter-spacing: 2px; color: var(--accent); white-space: nowrap; }
+  #topbar .brand small { display: block; font-size: 9px; letter-spacing: 3px; color: var(--dim); font-weight: 400; }
+  #topbar .mid { flex: 1; text-align: center; font-size: 12px; color: var(--dim); letter-spacing: 1px; }
+  #topbar .mid b { color: var(--ink); }
+
+  /* ---- objectives, top left ---- */
+  #objectives { top: 58px; left: 12px; width: 230px; }
+  #objectives h2, #inventory-wrap h2 { font-size: 11px; letter-spacing: 2px; color: var(--accent); margin-bottom: 6px; font-weight: 600; }
+  #objective-list { list-style: none; font-size: 12.5px; line-height: 1.8; }
+  #objective-list li.done { color: var(--good); text-decoration: line-through; }
+  #objective-list li.next { color: var(--amber); }
+  #objective-list li { color: var(--dim); }
+  #objective-list .box { display: inline-block; width: 14px; }
+
+  /* ---- dialogue bar, bottom ---- */
+  #dialogue { left: 12px; right: 12px; bottom: 108px; min-height: 64px; }
+  #dialogue-speaker { font-size: 11px; letter-spacing: 2px; color: var(--accent); font-weight: 700; margin-bottom: 3px; }
+  #dialogue-line { font-size: 15px; line-height: 1.5; color: var(--ink); font-family: Georgia, "Times New Roman", serif; font-style: italic; }
+
+  /* ---- inventory strip, bottom ---- */
+  #inventory-wrap { left: 12px; right: 12px; bottom: 12px; height: 84px; display: flex; align-items: center; gap: 14px; }
+  #inventory-strip { display: flex; gap: 10px; pointer-events: auto; }
+  .inv-slot { width: 118px; height: 62px; border: 1px solid var(--panel-line); border-radius: 8px;
+              background: rgba(255,214,120,0.06); display: flex; flex-direction: column;
+              align-items: center; justify-content: center; cursor: pointer; }
+  .inv-slot:hover { background: rgba(255,214,120,0.16); }
+  .inv-slot.selected { border-color: var(--accent); background: rgba(255,214,120,0.28);
+                       box-shadow: 0 0 0 2px rgba(255,214,120,0.35); }
+  .inv-slot.empty { opacity: 0.45; cursor: default; }
+  .inv-icon { font-size: 22px; line-height: 1; }
+  .inv-name { font-size: 11px; letter-spacing: 1px; margin-top: 4px; color: var(--ink); }
+  #item-note { flex: 1; font-size: 12px; line-height: 1.5; color: var(--dim); }
+
+  /* ---- overlays ---- */
+  .overlay { position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center;
+             background: rgba(6, 4, 10, 0.72); }
+  .overlay.hidden { display: none; }
+  .card { width: 640px; max-width: 92vw; background: rgba(16, 12, 22, 0.96); border: 1px solid var(--panel-line);
+          border-radius: 12px; padding: 28px 32px; text-align: center; }
+  .card h1 { font-size: 32px; letter-spacing: 4px; color: var(--accent); }
+  .card h1.win { color: var(--good); }
+  .card .tagline { font-size: 12px; color: var(--dim); letter-spacing: 2px; margin: 6px 0 16px; }
+  .card p { font-size: 13.5px; line-height: 1.7; color: #e0d4bc; text-align: left; margin-bottom: 10px; }
+  .card .controls { font-size: 12.5px; line-height: 1.9; color: var(--dim); text-align: left;
+                    border-top: 1px solid rgba(201,162,74,0.2); padding-top: 12px; margin: 14px 0; }
+  .card .controls b { color: var(--ink); }
+  .card .statgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 18px; text-align: left;
+                    font-size: 13.5px; line-height: 1.8; margin: 12px 0; }
+  .card .statgrid b { float: right; color: var(--amber); }
+  .btn { pointer-events: auto; cursor: pointer; border: 1px solid var(--accent); background: rgba(255,214,120,0.14);
+         color: var(--ink); font-size: 14px; font-weight: 600; letter-spacing: 1px; padding: 10px 22px; border-radius: 6px; }
+  .btn:hover { background: rgba(255,214,120,0.32); }
+  .kbd { display: inline-block; border: 1px solid rgba(255,214,120,0.5); border-radius: 4px; padding: 0 6px;
+         font-size: 11px; color: var(--ink); background: rgba(255,214,120,0.10); }
+</style>
+</head>
+<body>
+<div id="stage">
+<canvas id="game" width="1280" height="800"></canvas>
+
+<!-- top bar -->
+<div id="topbar" class="hud">
+  <div class="brand">THE LAST LIGHT<small>MARROW BAY &middot; KEEPER MARA VENN</small></div>
+  <div class="mid">A POINT-AND-CLICK TALE &middot; <b>THE LAMP IS DARK</b> &middot; FIND WHAT WAS LOST</div>
+</div>
+
+<!-- objectives -->
+<div id="objectives" class="hud panel">
+  <h2>WHAT MUST BE DONE</h2>
+  <ul id="objective-list"></ul>
+</div>
+
+<!-- dialogue -->
+<div id="dialogue" class="hud panel">
+  <div id="dialogue-speaker">Mara</div>
+  <div id="dialogue-line">The light went out at dusk, Pip. No ship will find the bay tonight — and I cannot say why.</div>
+</div>
+
+<!-- inventory -->
+<div id="inventory-wrap" class="hud panel">
+  <h2>POCKETS</h2>
+  <div id="inventory-strip"></div>
+  <div id="item-note">Your pockets are empty. Click around the study — something here will help.</div>
+</div>
+
+<!-- title screen -->
+<div id="screen-title" class="overlay">
+  <div class="card">
+    <h1>THE LAST LIGHT<br>OF MARROW BAY</h1>
+    <div class="tagline">A POINT-AND-CLICK TALE &middot; KEEPER MARA VENN &middot; ONE DUSK, ONE DARK LAMP</div>
+    <p>You are Pip, the keeper's young apprentice. The Marrow Bay light went out at dusk,
+    and Keeper Mara Venn will not say why. Search her study, open what is locked,
+    and bring her the page she tore from the chart — so the light can come home.</p>
+    <div class="controls">
+      <b>Click</b> — walk, talk, look &nbsp;&nbsp; <b>Click an object</b>, then a hotspot — use it there<br>
+      <b><span class="kbd">W</span><span class="kbd">A</span><span class="kbd">S</span><span class="kbd">D</span></b> / arrows — walk &nbsp;&nbsp;
+      <b><span class="kbd">E</span></b> — use the nearest thing &nbsp;&nbsp;
+      <b><span class="kbd">1</span></b><span class="kbd">2</span></b> — pick an object &nbsp;&nbsp;
+      <b><span class="kbd">P</span></b> — pause &nbsp;&nbsp; <b><span class="kbd">M</span></b> — mute
+    </div>
+    <button class="btn" id="btn-begin">STEP INTO THE STUDY</button>
+  </div>
+</div>
+
+<!-- pause screen -->
+<div id="screen-pause" class="overlay hidden">
+  <div class="card">
+    <h1>PAUSED</h1>
+    <div class="tagline">THE BAY WAITS &middot; THE FIRE BURNS LOW</div>
+    <p style="text-align:center">The study holds its breath. Take a moment, then carry on.</p>
+    <button class="btn" id="btn-resume">CARRY ON [P]</button>
+  </div>
+</div>
+
+<!-- end screen -->
+<div id="screen-end" class="overlay hidden">
+  <div class="card">
+    <h1 class="win" id="end-title">THE LIGHT RETURNS</h1>
+    <div class="tagline" id="end-tagline">MARROW BAY &middot; THE LAMP BURNS GOLD AGAIN</div>
+    <div class="statgrid" id="end-stats"></div>
+    <p id="end-note" style="text-align:center"></p>
+    <button class="btn" id="btn-again">PLAY AGAIN [R]</button>
+  </div>
+</div>
+</div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
